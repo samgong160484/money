@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Keuangan Keluarga Pro</title>
+    
+    <!-- Tailwind & Fonts -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- jsPDF for PDF Generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        brand: {
+                            50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981', 600: '#059669', 700: '#047857',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        .fade-in { animation: fadeIn 0.4s ease-in-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        #toast-container {
+            position: fixed; top: 1rem; right: 1rem; z-index: 50; display: flex; flex-direction: column; gap: 0.5rem;
+        }
+        .toast {
+            min-width: 250px; padding: 1rem; border-radius: 0.5rem; color: white;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            animation: slideInRight 0.3s ease-out forwards; display: flex; align-items: center; justify-content: space-between;
+        }
+        @keyframes slideInRight {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+    </style>
+</head>
+<body class="text-gray-800 antialiased min-h-screen flex flex-col">
+
+    <div id="toast-container"></div>
+
+    <!-- Authentication Screen -->
+    <div id="auth-screen" class="flex-1 flex items-center justify-center p-4 min-h-screen">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-8 text-center fade-in border border-gray-100">
+            <div class="w-16 h-16 bg-brand-100 text-brand-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="fa-solid fa-wallet text-2xl"></i>
+            </div>
+            <h1 class="text-2xl font-bold text-gray-900 mb-2">FamFi <span class="text-brand-600">Pro</span></h1>
+            <p class="text-gray-500 mb-8 text-sm">Administrasi Keuangan Keluarga JAWARA18</p>
+            
+            <form id="login-form" class="space-y-5 text-left">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Nama Panggilan / Keluarga</label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <i class="fa-regular fa-user text-gray-400"></i>
+                        </div>
+                        <input type="text" id="username-input" required placeholder="Contoh: Keluarga Budi" 
+                            class="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-xl focus:ring-brand-500 focus:border-brand-500 bg-gray-50 focus:bg-white text-sm transition-colors">
+                    </div>
+                </div>
+                <button type="submit" id="login-btn" class="w-full flex justify-center items-center gap-2 py-3 px-4 border border-transparent rounded-xl shadow-sm text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 transition-colors">
+                    Masuk / Daftar <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </form>
+            <p class="mt-6 text-xs text-gray-400 flex flex-col items-center justify-center gap-2">
+                <span class="flex items-center justify-center gap-1"><i class="fa-solid fa-cloud text-brand-500"></i> Data tersimpan di Cloud Server</span>
+                <span class="font-semibold tracking-wide text-brand-600/70">Licensed Mahakarya by Asep Syaifullah</span>
+            </p>
+        </div>
+    </div>
+
+    <!-- Main Dashboard Screen -->
+    <div id="app-screen" class="hidden flex-1 flex flex-col min-h-screen bg-gray-50">
+        <!-- Navbar -->
+        <nav class="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-10">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between h-16">
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 bg-brand-100 text-brand-600 rounded-lg flex items-center justify-center">
+                            <i class="fa-solid fa-wallet text-sm"></i>
+                        </div>
+                        <span class="font-bold text-xl tracking-tight text-gray-900">Fam<span class="text-brand-600">Fi</span></span>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <span id="user-display-name" class="text-sm font-medium text-gray-600 hidden sm:block">Halo, Keluarga</span>
+                        <button id="logout-btn" class="text-sm text-gray-500 hover:text-red-600 transition-colors px-3 py-2 rounded-md hover:bg-red-50 flex items-center gap-2">
+                            <i class="fa-solid fa-right-from-bracket"></i> <span class="hidden sm:inline">Keluar</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            
+            <!-- Controls: Filter & Export -->
+            <div class="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4 bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+                <div class="flex items-center gap-3 w-full sm:w-auto">
+                    <div class="w-10 h-10 rounded-full bg-blue-50 text-blue-500 flex items-center justify-center shrink-0">
+                        <i class="fa-regular fa-calendar-days"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium text-gray-500 mb-0.5">Filter Laporan Bulan</p>
+                        <input type="month" id="filter-month" class="block border-none p-0 text-sm font-bold text-gray-900 bg-transparent focus:ring-0 cursor-pointer">
+                    </div>
+                </div>
+                <div class="w-full sm:w-auto">
+                    <button id="export-pdf-btn" class="w-full sm:w-auto flex justify-center items-center gap-2 py-2.5 px-5 rounded-xl shadow-sm text-sm font-medium text-white bg-gray-800 hover:bg-gray-900 transition-colors">
+                        <i class="fa-solid fa-file-pdf text-red-400"></i> Download PDF
+                    </button>
+                </div>
+            </div>
+
+            <!-- Summary Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <!-- Saldo Card -->
+                <div class="bg-gradient-to-br from-brand-600 to-brand-700 rounded-2xl p-6 shadow-lg text-white relative overflow-hidden">
+                    <div class="absolute -right-6 -top-6 text-brand-500 opacity-30">
+                        <i class="fa-solid fa-piggy-bank text-8xl"></i>
+                    </div>
+                    <div class="relative z-10">
+                        <p class="text-brand-100 text-sm font-medium mb-1">Total Saldo (Keseluruhan)</p>
+                        <h2 id="total-saldo" class="text-3xl font-bold mb-4 break-words">Rp 0</h2>
+                        <div class="text-xs text-brand-100 bg-brand-800/30 inline-block px-2 py-1 rounded-md border border-brand-500/30">
+                            Terupdate Hari Ini
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pemasukan Card (Bulan Ini) -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex items-start gap-4 transition-all hover:shadow-md">
+                    <div class="w-12 h-12 rounded-xl bg-green-100 text-green-600 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-arrow-down"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium text-gray-500 mb-1">Pemasukan (Bulan Dipilih)</p>
+                        <h3 id="total-pemasukan" class="text-xl font-bold text-gray-900 break-words">Rp 0</h3>
+                    </div>
+                </div>
+
+                <!-- Pengeluaran Card (Bulan Ini) -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex items-start gap-4 transition-all hover:shadow-md">
+                    <div class="w-12 h-12 rounded-xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-arrow-up"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium text-gray-500 mb-1">Pengeluaran (Bulan Dipilih)</p>
+                        <h3 id="total-pengeluaran" class="text-xl font-bold text-gray-900 break-words">Rp 0</h3>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Layout Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                
+                <!-- Left Column: Form -->
+                <div class="lg:col-span-1">
+                    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sticky top-24">
+                        <h3 class="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2">
+                            <i class="fa-solid fa-plus-circle text-brand-500"></i> Catat Transaksi Baru
+                        </h3>
+                        
+                        <form id="transaction-form" class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Jenis Transaksi</label>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="tx_type" value="pemasukan" class="peer sr-only" checked>
+                                        <div class="text-center px-4 py-3 border border-gray-200 rounded-xl peer-checked:bg-green-50 peer-checked:border-green-500 peer-checked:text-green-700 hover:bg-gray-50 transition-colors text-sm font-medium">
+                                            Pemasukan
+                                        </div>
+                                    </label>
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="tx_type" value="pengeluaran" class="peer sr-only">
+                                        <div class="text-center px-4 py-3 border border-gray-200 rounded-xl peer-checked:bg-red-50 peer-checked:border-red-500 peer-checked:text-red-700 hover:bg-gray-50 transition-colors text-sm font-medium">
+                                            Pengeluaran
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Jumlah (Rp)</label>
+                                <div class="relative">
+                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                        <span class="text-gray-500 font-medium text-sm">Rp</span>
+                                    </div>
+                                    <input type="number" id="tx-amount" required min="1" placeholder="0" 
+                                        class="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-xl focus:ring-brand-500 focus:border-brand-500 bg-gray-50 focus:bg-white text-sm">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Tanggal</label>
+                                <input type="date" id="tx-date" required 
+                                    class="block w-full px-3 py-3 border border-gray-300 rounded-xl focus:ring-brand-500 focus:border-brand-500 bg-gray-50 focus:bg-white text-sm">
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Keterangan</label>
+                                <textarea id="tx-desc" required rows="2" placeholder="Cth: Gaji Bulanan / Belanja Sayur" 
+                                    class="block w-full px-3 py-3 border border-gray-300 rounded-xl focus:ring-brand-500 focus:border-brand-500 bg-gray-50 focus:bg-white text-sm resize-none"></textarea>
+                            </div>
+
+                            <button type="submit" id="submit-tx-btn" class="w-full flex justify-center items-center gap-2 py-3 px-4 border border-transparent rounded-xl shadow-sm text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 mt-2 transition-colors">
+                                <i class="fa-solid fa-save"></i> Simpan Transaksi
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Right Column: History -->
+                <div class="lg:col-span-2">
+                    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col h-full min-h-[500px]">
+                        <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-white">
+                            <h3 class="text-lg font-bold text-gray-900 flex items-center gap-2">
+                                <i class="fa-solid fa-list-ul text-brand-500"></i> Riwayat Bulan Ini
+                            </h3>
+                            <span class="text-xs font-medium bg-gray-100 text-gray-600 px-3 py-1 rounded-full" id="tx-count">0 Data</span>
+                        </div>
+                        
+                        <div class="flex-1 overflow-y-auto p-0 bg-gray-50/50 relative">
+                            <!-- Loading State -->
+                            <div id="tx-loading" class="absolute inset-0 flex flex-col items-center justify-center bg-gray-50 z-10 hidden">
+                                <i class="fa-solid fa-circle-notch fa-spin text-2xl mb-2 text-brand-500"></i>
+                                <p class="text-sm text-gray-400">Memuat data cloud...</p>
+                            </div>
+                            
+                            <!-- Empty State -->
+                            <div id="tx-empty" class="hidden flex-col items-center justify-center h-full min-h-[300px] text-gray-400 p-6 text-center">
+                                <i class="fa-solid fa-folder-open text-4xl mb-3 text-gray-300"></i>
+                                <p class="text-sm font-medium text-gray-500">Belum ada transaksi</p>
+                                <p class="text-xs mt-1">Tidak ada data pada bulan yang dipilih.</p>
+                            </div>
+
+                            <!-- List -->
+                            <ul id="tx-list" class="divide-y divide-gray-100 hidden pb-4">
+                                <!-- Items injected by JS -->
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+        
+        <footer class="py-6 text-center text-xs text-gray-400 mt-auto flex flex-col gap-1.5">
+            <span>&copy; 2026 Aplikasi Administrasi Keuangan Keluarga. All rights reserved.</span>
+            <span class="font-medium text-gray-500">Licensed Mahakarya by Asep Syaifullah</span>
+        </footer>
+    </div>
+
+    <!-- Firebase & App Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, onSnapshot, collection, addDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Configuration
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'keuangan-keluarga-app-1';
+        let firebaseConfig = {};
+        try {
+            firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { apiKey: "dummy", authDomain: "dummy", projectId: "dummy" };
+        } catch (e) { console.warn("Using default config"); }
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // State variables
+        let currentUser = null;
+        let unsubscribeTransactions = null;
+        let allTransactions = []; // Holds all data
+        let filteredTransactions = []; // Holds data for selected month
+
+        // DOM
+        const authScreen = document.getElementById('auth-screen');
+        const appScreen = document.getElementById('app-screen');
+        const loginForm = document.getElementById('login-form');
+        const usernameInput = document.getElementById('username-input');
+        const userDisplayName = document.getElementById('user-display-name');
+        
+        const filterMonthInput = document.getElementById('filter-month');
+        const exportPdfBtn = document.getElementById('export-pdf-btn');
+        
+        const totalSaldoEl = document.getElementById('total-saldo');
+        const totalPemasukanEl = document.getElementById('total-pemasukan');
+        const totalPengeluaranEl = document.getElementById('total-pengeluaran');
+        
+        const txForm = document.getElementById('transaction-form');
+        const txDateInput = document.getElementById('tx-date');
+        const txList = document.getElementById('tx-list');
+        const txLoading = document.getElementById('tx-loading');
+        const txEmpty = document.getElementById('tx-empty');
+        const txCount = document.getElementById('tx-count');
+
+        // Initial setup
+        txDateInput.valueAsDate = new Date();
+        const today = new Date();
+        filterMonthInput.value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+
+        // Helpers
+        const formatRupiah = (num) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(num);
+        const formatDate = (dateStr) => new Date(dateStr).toLocaleDateString('id-ID', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
+        
+        const showToast = (msg, type = 'success') => {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type === 'error' ? 'bg-red-600' : 'bg-gray-800'}`;
+            toast.innerHTML = `<div class="flex items-center gap-3"><i class="fa-solid ${type === 'error' ? 'fa-circle-exclamation text-red-200' : 'fa-check-circle text-green-400'}"></i><span class="text-sm font-medium">${msg}</span></div>`;
+            container.appendChild(toast);
+            setTimeout(() => { toast.style.animation = 'fadeOut 0.3s ease-out forwards'; setTimeout(() => toast.remove(), 300); }, 3000);
+        };
+
+        // Navigation
+        const showApp = (name) => { authScreen.classList.add('hidden'); appScreen.classList.remove('hidden'); userDisplayName.textContent = `Keluarga ${name}`; };
+        const showAuth = () => { appScreen.classList.add('hidden'); authScreen.classList.remove('hidden'); if(unsubscribeTransactions) unsubscribeTransactions(); allTransactions = []; renderData(); };
+
+        // Auth
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = usernameInput.value.trim();
+            if (!name) return;
+            const btn = document.getElementById('login-btn');
+            btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) await signInWithCustomToken(auth, __initial_auth_token);
+                else await signInAnonymously(auth);
+                await setDoc(doc(db, 'artifacts', appId, 'users', auth.currentUser.uid, 'profile', 'info'), { name, lastLogin: Date.now() }, { merge: true });
+                showToast(`Selamat datang, Keluarga ${name}!`);
+            } catch (err) { showToast("Gagal masuk", "error"); btn.disabled = false; btn.innerHTML = 'Masuk / Daftar <i class="fa-solid fa-arrow-right"></i>'; }
+        });
+
+        document.getElementById('logout-btn').addEventListener('click', async () => { await signOut(auth); showAuth(); showToast("Berhasil keluar"); document.getElementById('login-btn').disabled = false; document.getElementById('login-btn').innerHTML = 'Masuk / Daftar <i class="fa-solid fa-arrow-right"></i>'; });
+
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                currentUser = user;
+                let uName = "Anda";
+                try {
+                    const snap = await getDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'profile', 'info'));
+                    if (snap.exists() && snap.data().name) uName = snap.data().name;
+                } catch(e) {}
+                showApp(uName);
+                loadTransactions(user.uid);
+            } else { currentUser = null; showAuth(); }
+        });
+
+        // Data Loading
+        const loadTransactions = (userId) => {
+            txLoading.classList.remove('hidden');
+            unsubscribeTransactions = onSnapshot(collection(db, 'artifacts', appId, 'users', userId, 'transactions'), (snapshot) => {
+                allTransactions = [];
+                snapshot.forEach(doc => allTransactions.push({ id: doc.id, ...doc.data() }));
+                // Sort by date desc, then timestamp desc
+                allTransactions.sort((a, b) => a.date === b.date ? b.timestamp - a.timestamp : new Date(b.date) - new Date(a.date));
+                renderData();
+                txLoading.classList.add('hidden');
+            }, (err) => { showToast("Gagal memuat data", "error"); txLoading.classList.add('hidden'); });
+        };
+
+        // Render Logic
+        const renderData = () => {
+            const filterVal = filterMonthInput.value; // Format: YYYY-MM
+            filteredTransactions = allTransactions.filter(tx => tx.date.startsWith(filterVal));
+
+            // Calculate Overall Saldo (All time)
+            let totalOverallPem = 0, totalOverallPeng = 0;
+            allTransactions.forEach(tx => {
+                const amt = parseFloat(tx.amount);
+                if (tx.type === 'pemasukan') totalOverallPem += amt; else totalOverallPeng += amt;
+            });
+            totalSaldoEl.textContent = formatRupiah(totalOverallPem - totalOverallPeng);
+
+            // Calculate Monthly Summaries
+            let monthPem = 0, monthPeng = 0;
+            
+            txList.innerHTML = '';
+            if (filteredTransactions.length === 0) {
+                txList.classList.add('hidden');
+                txEmpty.classList.remove('hidden'); txEmpty.classList.add('flex');
+            } else {
+                txList.classList.remove('hidden');
+                txEmpty.classList.add('hidden'); txEmpty.classList.remove('flex');
+
+                filteredTransactions.forEach(tx => {
+                    const amt = parseFloat(tx.amount);
+                    if (tx.type === 'pemasukan') monthPem += amt; else monthPeng += amt;
+
+                    const isPem = tx.type === 'pemasukan';
+                    const li = document.createElement('li');
+                    li.className = 'p-5 hover:bg-white/60 transition-all duration-200 flex items-center justify-between group border-b border-gray-200/50 last:border-0 mx-2 my-1 rounded-2xl';
+                    li.innerHTML = `
+                        <div class="flex items-center gap-4 min-w-0">
+                            <div class="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${isPem ? 'bg-gradient-to-br from-emerald-100 to-green-50 text-emerald-600 border border-green-100' : 'bg-gradient-to-br from-rose-100 to-red-50 text-rose-600 border border-red-100'}">
+                                <i class="fa-solid ${isPem ? 'fa-arrow-down' : 'fa-arrow-up'} text-lg"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-sm font-bold text-gray-800 truncate mb-0.5">${tx.description}</p>
+                                <p class="text-xs text-gray-500 font-medium flex items-center gap-1">
+                                    <i class="fa-regular fa-calendar text-[10px]"></i> ${formatDate(tx.date)}
+                                </p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-4 shrink-0 pl-2">
+                            <div class="text-right">
+                                <p class="text-sm font-extrabold ${isPem ? 'text-emerald-600' : 'text-rose-600'}">${isPem ? '+' : '-'} ${formatRupiah(amt)}</p>
+                            </div>
+                            <button class="delete-btn text-gray-300 hover:text-rose-500 hover:bg-rose-50 transition-all duration-200 p-2.5 rounded-xl opacity-0 group-hover:opacity-100 shadow-sm border border-transparent hover:border-rose-100" data-id="${tx.id}" title="Hapus Transaksi">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>`;
+                    txList.appendChild(li);
+                });
+                
+                document.querySelectorAll('.delete-btn').forEach(btn => btn.addEventListener('click', handleDelete));
+            }
+
+            totalPemasukanEl.textContent = formatRupiah(monthPem);
+            totalPengeluaranEl.textContent = formatRupiah(monthPeng);
+            txCount.textContent = `${filteredTransactions.length} Data`;
+        };
+
+        // Filter change listener
+        filterMonthInput.addEventListener('change', renderData);
+
+        // Add Transaction
+        txForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser) return;
+            const btn = document.getElementById('submit-tx-btn');
+            
+            const type = document.querySelector('input[name="tx_type"]:checked').value;
+            const amount = parseFloat(document.getElementById('tx-amount').value);
+            const date = document.getElementById('tx-date').value;
+            const description = document.getElementById('tx-desc').value.trim();
+
+            if (!amount || !date || !description) return showToast("Lengkapi data", "error");
+
+            btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+            try {
+                await addDoc(collection(db, 'artifacts', appId, 'users', currentUser.uid, 'transactions'), { type, amount, date, description, timestamp: Date.now() });
+                document.getElementById('tx-amount').value = '';
+                document.getElementById('tx-desc').value = '';
+                
+                // Switch filter to the month of the added transaction so user sees it
+                const addedMonth = date.substring(0, 7);
+                if (filterMonthInput.value !== addedMonth) {
+                    filterMonthInput.value = addedMonth;
+                    renderData();
+                }
+                showToast("Tersimpan");
+            } catch (err) { showToast("Gagal menyimpan", "error"); } 
+            finally { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-save"></i> Simpan Transaksi'; }
+        });
+
+        // Delete Transaction
+        async function handleDelete(e) {
+            if (!currentUser) return;
+            const btn = e.currentTarget;
+            if (!btn.classList.contains('confirming')) {
+                const html = btn.innerHTML;
+                btn.classList.add('confirming', 'text-red-600', 'opacity-100'); btn.innerHTML = '<i class="fa-solid fa-check"></i>';
+                setTimeout(() => { if (btn.classList.contains('confirming')) { btn.classList.remove('confirming', 'text-red-600'); btn.innerHTML = html; } }, 3000);
+                return;
+            }
+            try {
+                await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'transactions', btn.getAttribute('data-id')));
+                showToast("Dihapus");
+            } catch (err) { showToast("Gagal hapus", "error"); }
+        }
+
+        // Export PDF Logic
+        exportPdfBtn.addEventListener('click', () => {
+            if (filteredTransactions.length === 0) {
+                return showToast("Tidak ada data untuk dicetak bulan ini", "error");
+            }
+            
+            try {
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                
+                // Get month text in Indonesian
+                const monthVal = filterMonthInput.value;
+                const dateObj = new Date(monthVal + '-01');
+                const monthText = dateObj.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+                const userNameText = userDisplayName.textContent; // "Halo, Keluarga X"
+                
+                // Setup Header
+                doc.setFontSize(16);
+                doc.text(`Laporan Administrasi Keuangan - ${userNameText}`, 14, 20);
+                doc.setFontSize(11);
+                doc.setTextColor(100);
+                doc.text(`Periode: Bulan ${monthText}`, 14, 28);
+                doc.text(`Tanggal Cetak: ${new Date().toLocaleDateString('id-ID')}`, 14, 34);
+
+                // Calculate Totals for Summary
+                let totalPem = 0;
+                let totalPeng = 0;
+                const tableData = filteredTransactions.map((tx, index) => {
+                    const amt = parseFloat(tx.amount);
+                    if (tx.type === 'pemasukan') totalPem += amt;
+                    else totalPeng += amt;
+                    
+                    return [
+                        index + 1,
+                        formatDate(tx.date),
+                        tx.description,
+                        tx.type === 'pemasukan' ? 'Pemasukan' : 'Pengeluaran',
+                        (tx.type === 'pemasukan' ? '+ ' : '- ') + formatRupiah(amt)
+                    ];
+                });
+                const saldoBulan = totalPem - totalPeng;
+
+                // Summary Block
+                doc.setDrawColor(200);
+                doc.setFillColor(248, 250, 252);
+                doc.roundedRect(14, 40, 182, 35, 3, 3, 'FD');
+                
+                doc.setTextColor(50);
+                doc.setFontSize(10);
+                doc.text('Ringkasan Bulan Ini:', 18, 48);
+                doc.text(`Total Pemasukan: ${formatRupiah(totalPem)}`, 18, 56);
+                doc.text(`Total Pengeluaran: ${formatRupiah(totalPeng)}`, 18, 64);
+                
+                doc.setFontSize(11);
+                doc.setTextColor(saldoBulan >= 0 ? 5 : 220, saldoBulan >= 0 ? 150 : 38, saldoBulan >= 0 ? 105 : 38); 
+                doc.text(`Surplus/Defisit Bulan Ini: ${formatRupiah(saldoBulan)}`, 18, 71);
+
+                // Generate Table
+                doc.autoTable({
+                    startY: 85,
+                    head: [['No', 'Tanggal', 'Keterangan', 'Jenis', 'Jumlah (Rp)']],
+                    body: tableData,
+                    headStyles: { fillColor: [16, 185, 129] }, // brand-500
+                    theme: 'striped',
+                    styles: { font: 'helvetica', fontSize: 9 },
+                    columnStyles: { 
+                        0: { cellWidth: 15, halign: 'center' },
+                        3: { cellWidth: 30 },
+                        4: { halign: 'right', cellWidth: 40 } 
+                    }
+                });
+
+                // Save PDF
+                doc.save(`Laporan_Keuangan_${monthVal}.pdf`);
+                showToast("PDF berhasil diunduh");
+
+            } catch(error) {
+                console.error("PDF generation error: ", error);
+                showToast("Gagal membuat PDF", "error");
+            }
+        });
+
+    </script>
+</body>
+</html>
